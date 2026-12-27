@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call Bridge</title>
+<meta name="description" content="Play Call Bridge, the spades-trump card game, against three computer players.">
+<meta name="theme-color" content="#1f6e49">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f6e49'/%3E%3Cpath d='M16 5C13 10 6 13 6 18.500a4.800 4.800 0 0 0 8.500 3L13 27h6l-1.500-5.500a4.800 4.800 0 0 0 8.500-3C26 13 19 10 16 5z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Call Bridge</h1>
+  <nav>
+    <button id="btn-scores" type="button">Scores</button>
+    <button id="btn-rules" type="button">Rules</button>
+    <button id="btn-new" type="button">New game</button>
+  </nav>
+</header>
+
+<section id="strip" aria-label="Scoreboard">
+  <span id="round"></span>
+  <div id="scores"></div>
+</section>
+
+<main id="table">
+  <div id="trump"><small>Trump</small><span aria-hidden="true">&#9824;&#xFE0E;</span><b>Spades</b></div>
+  <section class="seat" id="seat-2"></section>
+  <section class="seat" id="seat-3"></section>
+  <section class="seat" id="seat-1"></section>
+  <div id="trick"></div>
+</main>
+
+<footer>
+  <p id="status" role="status"></p>
+  <div id="me">
+    <button type="button" id="btn-say" hidden></button>
+    <section class="seat" id="seat-0"></section>
+  </div>
+  <form id="call-panel" hidden>
+    <p id="call-title"></p>
+    <div id="call-options"></div>
+  </form>
+  <div id="hand" role="group" aria-label="Your hand"></div>
+</footer>
+
+<dialog id="dlg-start">
+  <form method="dialog">
+    <div id="hero" aria-hidden="true"></div>
+    <h2>New game</h2>
+    <fieldset class="modes" id="where">
+      <legend>Play with</legend>
+      <label><input type="radio" name="where" value="bots" checked><b>Bots</b><span>Start straight away</span></label>
+      <label><input type="radio" name="where" value="friends"><b>Real players</b><span id="online-hint">Share a room link, bots fill empty seats</span></label>
+    </fieldset>
+    <div id="join">
+      <input name="code" maxlength="5" autocomplete="off" aria-label="Room code" placeholder="Have a room code?">
+      <button type="button" id="btn-join">Join</button>
+    </div>
+    <fieldset class="modes" id="modes">
+      <legend>Game</legend>
+      <label><input type="radio" name="mode" value="solo" checked><b>Call Bridge</b><span>Everyone for themselves, spades are trump</span></label>
+      <label><input type="radio" name="mode" value="team"><b>Team Call Bridge</b><span>Two teams, the caller chooses trump</span></label>
+    </fieldset>
+    <fieldset class="names">
+      <legend id="names-title">Names</legend>
+      <label><span id="tag-0">You</span><input name="name0" aria-label="Your name" maxlength="12" autocomplete="off"></label>
+      <label class="bot-name"><span id="tag-2">Across</span><input name="name2" maxlength="12" autocomplete="off"></label>
+      <label class="bot-name"><span>Left</span><input name="name3" maxlength="12" autocomplete="off"></label>
+      <label class="bot-name"><span>Right</span><input name="name1" maxlength="12" autocomplete="off"></label>
+    </fieldset>
+    <label id="rounds">Rounds
+      <select name="rounds"><option>3</option><option selected>5</option><option>10</option></select>
+    </label>
+    <label class="check" id="must-beat"><input type="checkbox" name="mustBeat" checked><span>Must play higher if you can<small>Turn off to follow suit with any card, and to choose whether to trump</small></span></label>
+    <div id="solo-rules">
+    <label>Extra tricks
+      <select name="extraTenths"><option value="1">0.1 point each</option><option value="0">No points</option></select>
+    </label>
+    <label class="check"><input type="checkbox" name="redealWeak" checked> Redeal if a hand has no spades or no J, Q, K, A</label>
+    </div>
+    <p id="team-note">You call after seeing 6 cards. The lowest call is 7, and the other team needs 3.</p>
+    <p class="error" id="start-error" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="btn-cancel">Cancel</button>
+      <button class="primary" type="submit" id="btn-deal">Deal the cards</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-lobby">
+  <h2>Room <span id="lobby-code"></span></h2>
+  <p id="lobby-info"></p>
+  <div id="share">
+    <input id="share-link" readonly aria-label="Invite link">
+    <button type="button" id="btn-copy">Copy link</button>
+  </div>
+  <p class="error" id="share-note"></p>
+  <ul id="lobby-seats"></ul>
+  <p class="error" id="lobby-error" role="alert"></p>
+  <div class="actions">
+    <button type="button" id="btn-leave">Leave</button>
+    <button type="button" class="primary" id="btn-start">Start game</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-rules">
+  <h2>How to play</h2>
+  <h3>Call Bridge</h3>
+  <ul>
+    <li>Everyone gets 13 cards and calls how many tricks they will win.</li>
+    <li>Follow the suit that was led if you can. The winner of a trick leads the next one.</li>
+    <li>"Must play higher" is a choice on the New game screen. When it is on, you have to beat the winning card if you can, and trump if you are out of the suit. When it is off, any card of the led suit is fine, and any card at all if you have none.</li>
+    <li>Spades are always trump. The highest trump wins, or the highest card of the led suit if nobody played one.</li>
+    <li>If a player is dealt no cards of a side suit, it is announced as "off" until the first trick is over.</li>
+    <li>Reach your call to score it. Fall short and you lose that many points.</li>
+  </ul>
+  <h3>Team Call Bridge</h3>
+  <ul>
+    <li>You play with the person across from you. Your tricks count together.</li>
+    <li>After 6 cards, each player calls 7 or more, or passes. If the first three pass, the last player must call.</li>
+    <li>The highest caller chooses trump, then everyone gets 7 more cards. The other team needs 3 tricks.</li>
+    <li>Side suits a player was dealt none of are announced as "off" once all 13 cards are out.</li>
+    <li>You never have to beat your partner's winning card, even with "Must play higher" on.</li>
+    <li>When your partner wins a trick, you can say "Play" to ask them to lead the same suit again.</li>
+    <li>Reach the call to score it, fall short to lose it. Extra tricks add nothing.</li>
+    <li>If anyone has no trump, or no J, Q, K or A, the round is dealt again.</li>
+  </ul>
+  <form method="dialog" class="actions"><button class="primary">Close</button></form>
+</dialog>
+
+<dialog id="dlg-scores">
+  <h2 id="scores-title">Scores</h2>
+  <div id="scores-body"></div>
+  <div class="actions"><button class="primary" id="btn-continue" type="button">Close</button></div>
+</dialog>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

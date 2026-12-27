@@ -1,0 +1,6 @@
+# Everything is private except these four files.
+*
+!index.html
+!style.css
+!engine.js
+!ui.js

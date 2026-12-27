@@ -1,0 +1,11 @@
+// Settings for Cloudflare Workers. Works on the free plan.
+{
+  "name": "call-bridge",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // .assetsignore lists the only files that are published.
+  "assets": { "directory": "." },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "GameRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }]
+}

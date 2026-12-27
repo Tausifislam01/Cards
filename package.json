@@ -1,0 +1,9 @@
+{
+  "name": "call-bridge",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node serve.js --lan",
+    "test": "node --test"
+  }
+}
