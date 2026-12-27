@@ -48,7 +48,13 @@
 <dialog id="dlg-start">
   <form method="dialog">
     <div id="hero" aria-hidden="true"></div>
-    <h2>New game</h2>
+    <h2 tabindex="-1">New game</h2>
+    <div id="step-1">
+    <fieldset class="modes" id="modes">
+      <legend>Game</legend>
+      <label><input type="radio" name="mode" value="solo" checked><b>Call Bridge</b><span>Everyone for themselves, spades are trump</span></label>
+      <label><input type="radio" name="mode" value="team"><b>Team Call Bridge</b><span>Two teams, the caller chooses trump</span></label>
+    </fieldset>
     <fieldset class="modes" id="where">
       <legend>Play with</legend>
       <label><input type="radio" name="where" value="bots" checked><b>Bots</b><span>Start straight away</span></label>
@@ -58,11 +64,8 @@
       <input name="code" maxlength="5" autocomplete="off" aria-label="Room code" placeholder="Have a room code?">
       <button type="button" id="btn-join">Join</button>
     </div>
-    <fieldset class="modes" id="modes">
-      <legend>Game</legend>
-      <label><input type="radio" name="mode" value="solo" checked><b>Call Bridge</b><span>Everyone for themselves, spades are trump</span></label>
-      <label><input type="radio" name="mode" value="team"><b>Team Call Bridge</b><span>Two teams, the caller chooses trump</span></label>
-    </fieldset>
+    </div>
+    <div id="step-2">
     <fieldset class="names">
       <legend id="names-title">Names</legend>
       <label><span id="tag-0">You</span><input name="name0" placeholder="Your name" aria-label="Your name" maxlength="12" autocomplete="off"></label>
@@ -81,6 +84,7 @@
     <label class="check"><input type="checkbox" name="redealWeak" checked> Redeal if a hand has no spades or no J, Q, K, A</label>
     </div>
     <p id="team-note">You call after seeing 6 cards. The lowest call is 7, and the other team needs 3.</p>
+    </div>
     <p class="error" id="start-error" role="alert"></p>
     <div class="actions">
       <button type="button" id="btn-cancel">Cancel</button>

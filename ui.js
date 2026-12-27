@@ -280,13 +280,18 @@
   const form = $('dlg-start').querySelector('form');
   const urlCode = () => (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 5);
 
+  let startStep = 1; // 1: which game and with whom, 2: names and rules
+
   function showMode() {
     const f = form.elements;
     const invited = Boolean(urlCode()); // opened from an invite link: only a name is needed
     const friends = invited || f.where.value === 'friends';
     const team = f.mode.value === 'team';
-    $('where').hidden = $('modes').hidden = $('rounds').hidden = invited;
-    $('join').hidden = !friends || invited;
+    const choosing = startStep === 1 && !invited;
+    $('step-1').hidden = !choosing;
+    $('step-2').hidden = choosing;
+    $('rounds').hidden = invited;
+    $('join').hidden = !friends;
     for (const el of form.querySelectorAll('.bot-name')) el.hidden = friends;
     $('names-title').textContent = friends ? 'Your name' : 'Names';
     $('tag-0').hidden = friends;
@@ -294,14 +299,25 @@
     $('solo-rules').hidden = team || invited;
     $('team-note').hidden = !team || invited;
     $('tag-2').textContent = team ? 'Partner' : 'Across';
-    form.querySelector('h2').textContent = invited ? `Join room ${urlCode()}` : 'New game';
-    $('btn-deal').textContent = invited ? 'Join' : friends ? 'Create a room' : 'Deal the cards';
-    $('btn-cancel').hidden = !game && !invited;
+    form.querySelector('h2').textContent = invited ? `Join room ${urlCode()}`
+      : choosing ? 'New game' : `${team ? 'Team Call Bridge' : 'Call Bridge'} with ${friends ? 'real players' : 'bots'}`;
+    $('btn-deal').textContent = choosing ? 'Next' : invited ? 'Join' : friends ? 'Create a room' : 'Deal the cards';
+    $('btn-cancel').hidden = choosing && !game;
+    $('btn-cancel').textContent = choosing || invited ? 'Cancel' : 'Back';
+  }
+
+  function goToStep(n) {
+    startStep = n;
+    $('start-error').textContent = '';
+    showMode();
+    $('dlg-start').scrollTop = 0;
+    form.querySelector('h2').focus(); // so the new step is read out
   }
 
   function openStart(error = '') {
     savedNames.forEach((name, p) => { form.elements['name' + p].value = name; });
     $('start-error').textContent = error;
+    startStep = 1;
     showMode();
     if (!$('dlg-start').open) $('dlg-start').showModal();
   }
@@ -537,7 +553,9 @@
     else if (window.confirm('Leave this room? A bot will take your seat.')) leaveRoom();
   });
   $('btn-cancel').addEventListener('click', () => {
-    if (urlCode()) { setUrl(''); openStart(); } else $('dlg-start').close();
+    if (urlCode()) { setUrl(''); openStart(); }
+    else if (startStep === 2) goToStep(1);
+    else $('dlg-start').close();
   });
   $('dlg-start').addEventListener('cancel', (e) => { if (!game) e.preventDefault(); });
   $('dlg-lobby').addEventListener('cancel', (e) => e.preventDefault());
@@ -548,9 +566,10 @@
     if (e.target.dataset.seat) lobbyAct({ type: 'sit', seat: Number(e.target.dataset.seat) });
   });
   const joinTyped = () => {
-    const code = form.elements.code.value.trim();
-    if (code) enterRoom(code);
-    else $('start-error').textContent = 'Type the room code first.';
+    const code = form.elements.code.value.trim().toUpperCase();
+    if (!code) $('start-error').textContent = 'Type the room code first.';
+    else if (savedNames[0]) enterRoom(code);
+    else { setUrl(encodeURIComponent(code)); goToStep(2); form.elements.name0.focus(); } // ask for a name first
   };
   $('btn-join').addEventListener('click', joinTyped);
   form.elements.code.addEventListener('keydown', (e) => {
@@ -560,6 +579,7 @@
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (urlCode()) return enterRoom(urlCode());
+    if (startStep === 1) return goToStep(2);
     if (form.elements.where.value === 'friends') return enterRoom('');
     saveNames();
     startLocal();
