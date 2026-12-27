@@ -3,9 +3,9 @@
   const E = window.CallBridge;
   const $ = (id) => document.getElementById(id);
   // Seats run counter-clockwise: you (bottom), right, top, left.
-  const DEFAULT_NAMES = ['You', 'Rafi', 'Mitu', 'Tania'];
+  const DEFAULT_NAMES = ['You', 'Player 2', 'Player 3', 'Player 4']; // for names left empty
   const savedNames = loadNames();
-  let NAMES = savedNames.slice();
+  let NAMES = DEFAULT_NAMES.slice();
   const GLYPH = { S: '\u2660\uFE0E', H: '\u2665\uFE0E', C: '\u2663\uFE0E', D: '\u2666\uFE0E' };
   const SUIT = { S: 'spades', H: 'hearts', C: 'clubs', D: 'diamonds' };
   const RANK = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
@@ -24,10 +24,10 @@
 
   function loadNames() {
     try {
-      const saved = JSON.parse(localStorage.getItem('callbridge.names'));
+      const saved = JSON.parse(localStorage.getItem('callbridge.players'));
       if (Array.isArray(saved) && saved.length === 4) return saved.map(String);
-    } catch { /* storage blocked or damaged: use the defaults */ }
-    return DEFAULT_NAMES.slice();
+    } catch { /* storage blocked or damaged: start empty */ }
+    return ['', '', '', ''];
   }
 
   function later(fn, ms) { clearTimeout(timer); timer = setTimeout(fn, ms); }
@@ -308,8 +308,8 @@
 
   function saveNames() {
     const f = form.elements;
-    savedNames.forEach((_, p) => { savedNames[p] = f['name' + p].value.trim() || DEFAULT_NAMES[p]; });
-    try { localStorage.setItem('callbridge.names', JSON.stringify(savedNames)); } catch { /* not saved */ }
+    savedNames.forEach((_, p) => { savedNames[p] = f['name' + p].value.trim(); });
+    try { localStorage.setItem('callbridge.players', JSON.stringify(savedNames)); } catch { /* not saved */ }
   }
 
   const chosenRules = () => ({
@@ -322,7 +322,7 @@
 
   function startLocal() {
     clearTable();
-    NAMES = savedNames.slice();
+    NAMES = savedNames.map((name, p) => name || DEFAULT_NAMES[p]);
     game = E.newGame(chosenRules());
     $('dlg-start').close();
     render();
@@ -360,8 +360,7 @@
 
   async function enterRoom(code) {
     saveNames();
-    // Default names make no sense to other people.
-    const name = savedNames[0] === DEFAULT_NAMES[0] ? '' : savedNames[0];
+    const name = savedNames[0];
     if (!name) {
       form.elements.name0.focus();
       $('start-error').textContent = 'Type your name first, so others know who you are.';

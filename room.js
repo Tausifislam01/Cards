@@ -4,7 +4,6 @@
 const crypto = require('node:crypto');
 const E = require('./engine.js');
 
-const BOT_NAMES = ['Sami', 'Rafi', 'Mitu', 'Tania'];
 const DELAYS = {
   bot: 750,        // a bot's thinking time
   listen: 2000,    // a bot about to lead waits this long for its partner to say "play"
@@ -181,7 +180,7 @@ class Room {
   stateFor(seat) {
     return {
       code: this.code, you: seat, host: this.seats.indexOf(this.host), options: this.options,
-      seats: this.seats.map((p, i) => ({ name: p ? p.name : BOT_NAMES[i], bot: !p, away: Boolean(p) && !p.send })),
+      seats: this.seats.map((p, i) => ({ name: p ? p.name : `Player ${i + 1}`, bot: !p, away: Boolean(p) && !p.send })),
       game: this.game && viewFor(this.game, seat),
     };
   }

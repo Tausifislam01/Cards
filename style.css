@@ -209,6 +209,7 @@ legend { font-weight: 600; margin-bottom: 6px; }
   flex: 1; min-width: 0; padding: 8px 10px; font: inherit; text-transform: uppercase; letter-spacing: .08em;
   border: 1px solid #c9ced2; border-radius: 8px; color: var(--ink);
 }
+.names input::placeholder { color: #6a7278; }
 #join input::placeholder { text-transform: none; letter-spacing: 0; color: #6a7278; }
 #join button, #share button, #lobby-seats button {
   background: #fff; border: 1px solid #c9ced2; border-radius: 8px; padding: 7px 14px;
