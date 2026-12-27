@@ -294,6 +294,7 @@
     $('join').hidden = !friends;
     for (const el of form.querySelectorAll('.bot-name')) el.hidden = friends;
     $('names-title').textContent = friends ? 'Your name' : 'Names';
+    $('name-hint').hidden = !friends;
     $('tag-0').hidden = friends;
     $('must-beat').hidden = invited;
     $('solo-rules').hidden = team || invited;
@@ -320,6 +321,7 @@
     startStep = 1;
     showMode();
     if (!$('dlg-start').open) $('dlg-start').showModal();
+    if (urlCode()) form.elements.name0.select();
   }
 
   function saveNames() {
@@ -388,6 +390,7 @@
       connect(code ? await post(`/${encodeURIComponent(code)}/join`, { name }) : await post('', { name, options: chosenRules() }));
     } catch (err) {
       $('start-error').textContent = err.message;
+      form.elements.name0.select();
     } finally { $('btn-deal').disabled = false; }
   }
 
@@ -568,8 +571,7 @@
   const joinTyped = () => {
     const code = form.elements.code.value.trim().toUpperCase();
     if (!code) $('start-error').textContent = 'Type the room code first.';
-    else if (savedNames[0]) enterRoom(code);
-    else { setUrl(encodeURIComponent(code)); goToStep(2); form.elements.name0.focus(); } // ask for a name first
+    else { setUrl(encodeURIComponent(code)); goToStep(2); form.elements.name0.select(); } // now ask for a name
   };
   $('btn-join').addEventListener('click', joinTyped);
   form.elements.code.addEventListener('keydown', (e) => {

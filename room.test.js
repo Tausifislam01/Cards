@@ -105,3 +105,12 @@ test('room rules', () => {
   assert.throws(() => room.act(b.token, null));
   room.close();
 });
+
+test('two players cannot use the same name', () => {
+  const room = new Room('TEST9', {});
+  room.join('Rahim');
+  assert.throws(() => room.join(' rahim '), /already called rahim/);
+  assert.equal(room.humans.length, 1, 'no seat is used up');
+  assert.equal(room.join('Rahim K').name, 'Rahim K');
+  room.close();
+});

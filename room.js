@@ -69,8 +69,12 @@ class Room {
     if (this.playing) throw new RoomError('This game has already started.');
     const seat = [0, 2, 1, 3].find((i) => !this.seats[i]);
     if (seat === undefined) throw new RoomError('This room is full.');
+    const wanted = cleanName(name);
+    if (this.humans.some((p) => p.name.toLowerCase() === wanted.toLowerCase())) {
+      throw new RoomError(`Someone in this room is already called ${wanted}. Please edit your name.`);
+    }
     const player = {
-      name: cleanName(name), token: crypto.randomBytes(16).toString('hex'),
+      name: wanted, token: crypto.randomBytes(16).toString('hex'),
       send: null, offlineSince: Date.now(), ready: false,
     };
     this.seats[seat] = player;

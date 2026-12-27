@@ -228,7 +228,9 @@ legend { font-weight: 600; margin-bottom: 6px; }
 #lobby-seats span { color: var(--ink-soft); font-size: .9rem; }
 #lobby-seats button { margin-left: auto; }
 #lobby-code { letter-spacing: .12em; }
-#team-note { margin-top: 12px; color: var(--ink-soft); }
+#name-hint { margin: -6px 0 12px; font-size: .88rem; }
+#name-hint, #team-note { color: var(--ink-soft); }
+#team-note { margin-top: 12px; }
 .actions { display: flex; gap: 10px; margin-top: 20px; }
 .actions button { flex: 1; padding: 11px 16px; }
 .actions .primary { background: var(--gold); border-color: #d9a72f; font-weight: 600; }
