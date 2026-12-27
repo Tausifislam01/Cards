@@ -304,3 +304,4 @@ tfoot .lead { color: var(--green); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 #must-beat small { display: block; color: var(--ink-soft); font-size: .88rem; }
+.credit { margin-top: 16px; text-align: center; color: var(--ink-soft); font-size: .88rem; }
