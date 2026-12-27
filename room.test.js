@@ -114,3 +114,73 @@ test('two players cannot use the same name', () => {
   assert.equal(room.join('Rahim K').name, 'Rahim K');
   room.close();
 });
+
+test('names: bot names and look-alikes are refused, odd input is handled', () => {
+  const room = new Room('TEST10', null);
+  room.join('Ana');
+  for (const name of ['Player 3', 'An\u200ba', ' ANA ']) assert.throws(() => room.join(name), /already called/);
+  assert.equal(room.join({ toString: 1 }).name, 'Player');
+  room.close();
+});
+
+test('a player with two tabs open is away only when both are closed', () => {
+  const room = new Room('TEST11', {});
+  const { token } = room.join('Ana');
+  const got = [0, 0];
+  const first = room.connect(token, () => { got[0]++; });
+  const second = room.connect(token, () => { got[1]++; });
+  second();
+  assert.equal(room.stateFor(0).seats[0].away, false);
+  const before = got[0];
+  room.update();
+  assert.equal(got[0], before + 1, 'the first tab still gets updates');
+  first();
+  assert.equal(room.stateFor(0).seats[0].away, true);
+  room.close();
+});
+
+test('a finished game stays with the people who played it', { timeout: 20000 }, async () => {
+  const room = new Room('TEST12', { rounds: 3 }, { ...FAST, lobby: 60000 });
+  const a = player(room, 'Ana');
+  player(room, 'Ben');
+  room.act(a.token, { type: 'start' });
+  await finished(room);
+  const before = room.stateFor(0).game;
+  assert.deepEqual(before.names, ['Ana', 'Player 2', 'Ben', 'Player 4']);
+  room.act(a.token, { type: 'sit', seat: 1 });
+  const after = room.stateFor(1).game;
+  assert.deepEqual([after.names, after.totals], [before.names, before.totals], 'moving seats changes nothing');
+  room.join('Cy');
+  assert.equal(room.seats[0].name, 'Cy');
+  assert.equal(room.stateFor(0).game, null, 'a newcomer sees the lobby');
+  room.close();
+});
+
+test('someone who dropped out can still come back for the result', { timeout: 20000 }, async () => {
+  const room = new Room('TEST13', { rounds: 3 }, { ...FAST, lobby: 150 });
+  const a = player(room, 'Ana');
+  const b = player(room, 'Ben');
+  room.act(a.token, { type: 'start' });
+  b.off();
+  room.seats[2].offlineSince -= 10000; // gone for much longer than the lobby allows
+  await finished(room);
+  assert.equal(room.humans.length, 2);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(room.humans.length, 1, 'but the seat is not kept forever');
+  room.close();
+});
+
+test('an untouched lobby closes, a game being played does not', async () => {
+  const lobby = new Room('TEST14', {}, { idle: 40 });
+  let closed = 0;
+  lobby.connect(lobby.join('Ana').token, () => {}, () => { closed++; });
+  const playing = new Room('TEST15', {}, { idle: 40, turn: 60000 });
+  const b = playing.join('Ben');
+  playing.connect(b.token, () => {}, () => { closed += 10; });
+  playing.act(b.token, { type: 'start' });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(closed, 1);
+  assert.equal(lobby.humans.length, 0);
+  assert.equal(playing.humans.length, 1);
+  playing.close();
+});

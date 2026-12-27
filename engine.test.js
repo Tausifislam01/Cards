@@ -219,3 +219,12 @@ test('side off is announced at 13 cards, never for trump, and never changes duri
   }
   assert.ok(found > 20);
 });
+
+test('cards are never dealt again in the middle of a round', () => {
+  for (const mode of ['solo', 'team']) {
+    const g = E.newGame({ mode }, rngFrom(4));
+    const before = JSON.stringify(g.hands);
+    assert.throws(() => E.startRound(g), /not finished/);
+    assert.equal(JSON.stringify(g.hands), before);
+  }
+});

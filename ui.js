@@ -51,7 +51,7 @@
 
   // 'bot' or 'away' next to a name in an online room.
   function seatTag(p) {
-    if (!online) return '';
+    if (!online || game.phase === 'gameEnd') return ''; // seats may change after the game
     const seat = online.state.seats[(p + online.state.you) % 4];
     return seat.bot ? ' <small>bot</small>' : seat.away ? ' <small>away</small>' : '';
   }
@@ -102,10 +102,16 @@
     renderHand();
   }
 
+  let focusHand = false;
+
   function renderHand() {
     const myTurn = game.phase === 'play' && game.turn === 0;
     const legal = myTurn ? E.legalFor(game, 0) : [];
     $('hand').classList.toggle('waiting', !myTurn);
+    // The cards are rebuilt each time, so give the focus back once there is a card to choose.
+    const active = document.activeElement;
+    const refocus = $('hand').contains(active) || (focusHand && active === document.body);
+    focusHand = refocus && !myTurn;
     $('hand').replaceChildren(...game.hands[0].map((card) => {
       const el = cardEl(card, 'button');
       if (myTurn) {
@@ -116,6 +122,7 @@
       el.addEventListener('click', () => onCardClick(card));
       return el;
     }));
+    if (refocus && myTurn) $('hand').querySelector('.playable').focus({ preventScroll: true });
   }
 
   function whyBlocked() {
@@ -148,9 +155,82 @@
     setTimeout(() => cards.forEach((el) => el.remove()), SWEEP);
   }
 
+  /* A game against bots is saved after every change, so a refresh carries on with the same cards.
+     Only the shuffle seed and the moves are stored, never the hands, and loading plays them again.
+     Change SAVE_VERSION when the rules or the shuffle change, so old saves are dropped.
+     Each tab keeps its own game; a new tab picks up the last one played. */
+  const SAVE = 'callbridge.game';
+  const SAVE_VERSION = 1;
+  let record = null; // { version, seed, rules, names, moves }
+
+  // Random numbers that come out the same every time for the same seed (sfc32).
+  function seededRandom([a, b, c, d]) {
+    return () => {
+      const t = (a + b + d) | 0;
+      d = (d + 1) | 0;
+      a = b ^ (b >>> 9);
+      b = (c + (c << 3)) | 0;
+      c = ((c << 21) | (c >>> 11)) + t | 0;
+      return (t >>> 0) / 4294967296;
+    };
+  }
+
+  // A move by a player, or without one, whatever comes next by itself.
+  function advance(player, action) {
+    if (action) E.apply(game, player, action);
+    else if (game.phase === 'trickEnd') E.finishTrick(game);
+    else if (game.phase === 'redeal') E.redeal(game);
+    else E.startRound(game);
+  }
+
+  // Every change to a game on this device goes through here.
+  function change(player = null, action = null) {
+    advance(player, action);
+    record.moves.push(action ? [player, action] : 0);
+    saveGame();
+  }
+
+  function saveGame() {
+    try {
+      sessionStorage.setItem(SAVE, JSON.stringify(record));
+      localStorage.setItem(SAVE, JSON.stringify(record));
+    } catch { /* a refresh starts over */ }
+  }
+
+  function forgetGame() {
+    try {
+      const own = sessionStorage.getItem(SAVE);
+      sessionStorage.removeItem(SAVE);
+      if (own === localStorage.getItem(SAVE)) localStorage.removeItem(SAVE); // else it is another tab's game
+    } catch { /* nothing saved */ }
+  }
+
+  // Returns false if there is no saved game, or it no longer fits the rules.
+  function resumeGame() {
+    try {
+      const text = sessionStorage.getItem(SAVE) || localStorage.getItem(SAVE);
+      if (!text) return false;
+      sessionStorage.setItem(SAVE, text);
+      record = JSON.parse(text);
+      if (record.version !== SAVE_VERSION) throw new Error('Old save');
+      game = E.newGame(record.rules, seededRandom(record.seed));
+      for (const m of record.moves) advance(...(m || []));
+      NAMES = record.names.map(String);
+      for (const { player, card } of game.trick) addToTrick(player, card);
+      render();
+      step();
+      return true;
+    } catch {
+      forgetGame();
+      clearTable();
+      game = null;
+      return false;
+    }
+  }
+
   // Make a move in a game running on this device.
   function move(player, action) {
-    E.apply(game, player, action);
+    change(player, action);
     if (action.type === 'play') addToTrick(player, action.card);
     render();
     step();
@@ -171,7 +251,7 @@
   function sayPlay() {
     if (!E.canSay(game, 0)) return;
     if (online) { myMove({ type: 'say' }); return; }
-    E.sayPlay(game, 0);
+    change(0, { type: 'say' });
     render();
     if (game.phase === 'play') step(); // the bot was waiting to hear from you
   }
@@ -225,27 +305,27 @@
         : said ? `${NAMES[said.player]} says play ${SUIT[said.suit]} again. Your lead.` : 'Your lead. Play any card.');
     } else if (phase === 'redeal') {
       status('Someone has a weak hand. Dealing again\u2026');
-      if (!online) later(() => { E.redeal(game); render(); step(); }, REDEAL_PAUSE);
+      if (!online) later(() => { change(); render(); step(); }, REDEAL_PAUSE);
     } else if (phase === 'trickEnd') {
       const best = E.winningPlay(game.trick, game.trump);
       trickCards()[game.trick.indexOf(best)].classList.add('win');
       status(best.player ? `${NAMES[best.player]} wins the trick.` : 'You win the trick.');
       if (!online) {
         const chance = E.sayChance(game);
-        if (chance && chance.player !== 0 && E.botSays(game, chance.player)) {
-          E.sayPlay(game, chance.player);
+        if (chance && chance.player !== 0 && E.canSay(game, chance.player) && E.botSays(game, chance.player)) {
+          change(chance.player, { type: 'say' });
           render();
         }
         later(() => {
           sweepTrick(best.player);
-          later(() => { E.finishTrick(game); render(); step(); }, SWEEP);
+          later(() => { change(); render(); step(); }, SWEEP);
         }, TRICK_PAUSE);
       }
     } else if (online && phase === 'roundEnd' && online.ready) {
       status('Waiting for the other players\u2026');
     } else {
       status(phase === 'gameEnd' ? 'Game over.' : 'Round over.');
-      showScores();
+      if (!$('dlg-start').open) showScores(); // else when that screen is closed
     }
   }
 
@@ -341,7 +421,10 @@
   function startLocal() {
     clearTable();
     NAMES = savedNames.map((name, p) => name || DEFAULT_NAMES[p]);
-    game = E.newGame(chosenRules());
+    remember(null); // a room this tab was in before
+    record = { version: SAVE_VERSION, seed: [...crypto.getRandomValues(new Uint32Array(4))], rules: chosenRules(), names: NAMES, moves: [] };
+    game = E.newGame(record.rules, seededRandom(record.seed));
+    saveGame();
     $('dlg-start').close();
     render();
     step();
@@ -441,6 +524,7 @@
           if (online && online.source === source) exitRoom('That room is closed, or you are no longer in it.');
         }, 500);
       } else if (game) status('Connection lost. Reconnecting\u2026');
+      else $('lobby-error').textContent = 'Connection lost. Reconnecting\u2026';
     };
   }
 
@@ -464,11 +548,13 @@
   // The server sends the whole room, as seen from our seat, after every change.
   function receive(state) {
     const before = game;
+    if (!online.state) forgetGame(); // the room is real, so it replaces a game against bots
     online.state = state;
+    $('lobby-error').textContent = '';
     if ($('dlg-start').open) $('dlg-start').close();
     if (!state.game) return showLobby();
     game = state.game;
-    NAMES = [0, 1, 2, 3].map((i) => state.seats[(i + state.you) % 4].name);
+    NAMES = game.names;
     if (game.phase !== 'roundEnd') online.ready = false;
     if (game.phase === 'gameEnd') {
       if (online.inLobby) return showLobby();
@@ -534,15 +620,16 @@
   /* ---------- Buttons ---------- */
 
   // Closing the scores (button or Escape) moves on when a round or game has ended.
+  // In a background tab 'close' can arrive late, when the window is already open again.
   $('dlg-scores').addEventListener('close', () => {
-    if (!game) return;
+    if (!game || $('dlg-scores').open) return;
     if (game.phase === 'roundEnd') {
-      if (!online) { E.startRound(game); render(); step(); return; }
+      if (!online) { change(); render(); step(); return; }
       online.ready = true;
       step();
       send({ type: 'ready' }).catch(() => { /* the round starts by itself later */ });
     } else if (game.phase === 'gameEnd') {
-      if (!online) return openStart();
+      if (!online) { forgetGame(); return openStart(); }
       online.inLobby = true;
       showLobby();
     }
@@ -562,6 +649,16 @@
   });
   $('dlg-start').addEventListener('cancel', (e) => { if (!game) e.preventDefault(); });
   $('dlg-lobby').addEventListener('cancel', (e) => e.preventDefault());
+  // Browsers let a repeated Escape through anyway, so put a screen that is still needed back.
+  $('dlg-lobby').addEventListener('close', () => {
+    if (online && online.state && !$('dlg-lobby').open && (!online.state.game || online.inLobby)) showLobby();
+  });
+  $('dlg-start').addEventListener('close', () => {
+    if (online || $('dlg-start').open) return;
+    if (urlCode()) setUrl(''); // gave up on joining a room
+    if (!game) openStart();
+    else if (['roundEnd', 'gameEnd'].includes(game.phase) && !$('dlg-scores').open) showScores();
+  });
   $('btn-leave').addEventListener('click', leaveRoom);
   $('btn-start').addEventListener('click', () => lobbyAct({ type: 'start' }));
   $('btn-copy').addEventListener('click', copyLink);
@@ -599,5 +696,5 @@
   let saved = null;
   try { saved = JSON.parse(sessionStorage.getItem('callbridge.room')); } catch { /* none */ }
   if (saved && (!urlCode() || urlCode() === saved.code)) connect(saved);
-  else openStart();
+  else if (urlCode() || !resumeGame()) openStart();
 })();

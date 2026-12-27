@@ -56,8 +56,8 @@ function dropRoom(room) {
 
 setInterval(() => {
   for (const room of rooms.values()) {
-    if (room.humans.some((p) => p.send)) room.lastActive = Date.now();
-    else if (Date.now() - room.lastActive > IDLE_ROOM) dropRoom(room);
+    if (room.humans.some((p) => p.send)) room.seen = Date.now();
+    else if (!room.humans.length || Date.now() - (room.seen ?? room.lastActive) > IDLE_ROOM) dropRoom(room);
   }
 }, 60 * 1000).unref();
 
@@ -70,6 +70,7 @@ async function readBody(req) {
   // Requiring JSON also stops other websites from posting here with a plain form.
   if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new RoomError('Expected JSON.');
   let text = '';
+  req.setEncoding('utf8'); // keeps letters whole when they arrive in two pieces
   for await (const chunk of req) {
     text += chunk;
     if (text.length > 2000) throw new RoomError('Request too large.');
@@ -83,7 +84,7 @@ function events(req, res, room, token) {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no',
   });
-  const disconnect = room.connect(token, (state) => res.write(`data: ${JSON.stringify(state)}\n\n`));
+  const disconnect = room.connect(token, (state) => res.write(`data: ${JSON.stringify(state)}\n\n`), () => res.end());
   const ping = setInterval(() => res.write(': ping\n\n'), 20000);
   res.on('close', () => { clearInterval(ping); disconnect(); });
 }
@@ -101,11 +102,11 @@ async function api(req, res, url) {
     const room = createRoom(body.options);
     return json(res, 200, { code: room.code, token: room.join(body.name).token });
   }
+  const body = req.method === 'POST' ? await readBody(req) : null; // first, as the room may close meanwhile
   const room = rooms.get(String(rawCode).toUpperCase());
   if (!room) return json(res, 404, { error: 'No room with that code.' });
   if (verb === 'events' && req.method === 'GET') return events(req, res, room, url.searchParams.get('token'));
   if (req.method !== 'POST') return json(res, 405, { error: 'Not allowed' });
-  const body = await readBody(req);
   if (verb === 'join') return json(res, 200, { code: room.code, token: room.join(body.name).token });
   if (verb === 'act') {
     room.act(body.token, body.action);
@@ -116,7 +117,8 @@ async function api(req, res, url) {
 }
 
 const server = http.createServer((req, res) => {
-  const url = new URL('http://localhost' + req.url);
+  let url;
+  try { url = new URL('http://localhost' + req.url); } catch { return res.writeHead(400).end('Bad request'); }
   if (url.pathname.startsWith('/api/')) {
     api(req, res, url).catch((err) => {
       if (!(err instanceof RoomError)) console.error(err);

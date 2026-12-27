@@ -141,6 +141,7 @@
   }
 
   function startRound(game) {
+    if (game.round > 0 && game.phase !== 'roundEnd') throw new Error('Round not finished'); // never reshuffle midway
     if (game.round > 0) game.dealer = (game.dealer + 1) % 4;
     game.round++;
     dealRound(game);

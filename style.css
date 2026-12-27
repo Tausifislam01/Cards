@@ -232,14 +232,16 @@ legend { font-weight: 600; margin-bottom: 6px; }
 #name-hint, #team-note { color: var(--ink-soft); }
 #team-note { margin-top: 12px; }
 .actions { display: flex; gap: 10px; margin-top: 20px; }
-.actions button { flex: 1; padding: 11px 16px; }
+.actions button { flex: 1; min-width: 0; padding: 11px 16px; white-space: normal; overflow-wrap: anywhere; }
 .actions .primary { background: var(--gold); border-color: #d9a72f; font-weight: 600; }
 .actions .primary:hover { background: #e8b43a; }
 .actions .primary:disabled { background: #e6e9e7; border-color: #d3d8d5; color: var(--ink-soft); cursor: default; }
 
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 8px 4px; text-align: right; border-bottom: 1px solid var(--line); }
-th { font-size: .9rem; font-weight: 600; border-bottom: 2px solid #9aa2a8; }
+#scores-body table { table-layout: fixed; }
+#scores-body th:first-child { width: 3.9em; }
+th { overflow-wrap: anywhere; vertical-align: bottom; font-size: .9rem; font-weight: 600; border-bottom: 2px solid #9aa2a8; }
 th:first-child, td:first-child { text-align: left; }
 td small { display: block; color: var(--ink-soft); }
 .neg { color: #b3122a; }
@@ -308,3 +310,10 @@ tfoot .lead { color: var(--green); }
 #must-beat small { display: block; color: var(--ink-soft); font-size: .88rem; }
 .credit { margin-top: 16px; text-align: center; color: var(--ink-soft); font-size: .88rem; }
 #dlg-start h2:focus { outline: none; }
+@media (max-width: 350px) {
+  header { padding: 8px; }
+  h1 { font-size: 1rem; }
+  nav { gap: 4px; } nav button { padding: 5px 7px; font-size: .82rem; }
+  .tile { padding: 5px; font-size: .78rem; }
+  .tile span { font-size: .68rem; }
+}

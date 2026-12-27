@@ -92,6 +92,9 @@ export class GameRoom extends DurableObject {
     socket.addEventListener('error', stop);
     disconnect = room.connect(token, (state) => {
       try { socket.send(JSON.stringify(state)); } catch { /* closing, 'close' follows */ }
+    }, () => {
+      clearInterval(check);
+      try { socket.close(GONE, 'Not in this room'); } catch { /* already closed */ }
     });
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -105,14 +108,16 @@ export default {
     if (kind === 'online' && request.method === 'GET') return json(200, { local: false, share: null });
     if (kind !== 'rooms') return json(404, { error: 'Not found' });
 
+    if (Number(request.headers.get('Content-Length')) > 10000) return json(400, { error: 'Request too large.' });
     const ask = (code, path, req) => {
       url.pathname = `/api/rooms/${code}/${path}`;
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(new Request(url, req));
     };
     if (!rawCode) {
       if (request.method !== 'POST') return json(405, { error: 'Not allowed' });
+      const copy = { method: 'POST', headers: { 'Content-Type': request.headers.get('Content-Type') || '' }, body: await request.text() };
       for (let tries = 0; tries < 5; tries++) {
-        const res = await ask(newCode(), 'create', request.clone());
+        const res = await ask(newCode(), 'create', copy);
         if (res.status !== 409) return res;
       }
       return json(503, { error: 'The server is full. Try again later.' });

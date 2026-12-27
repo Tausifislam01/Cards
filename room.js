@@ -13,14 +13,20 @@ const DELAYS = {
   turn: 60000,     // after this a bot makes the move for a player
   away: 15000,     // the same, for a player who lost connection
   lobby: 60000,    // a disconnected player loses their seat before the game starts
+  idle: 1800000,   // a lobby or finished game nobody touches is closed, but never a game being played
 };
 const secureRandom = () => crypto.randomInt(2 ** 32) / 2 ** 32;
 
 class RoomError extends Error {}
 
-const cleanName = (name) => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 12).trim() || 'Player';
+const cleanName = (name) =>
+  [...(typeof name === 'string' ? name : '').replace(/\s+/g, ' ').trim()].slice(0, 12).join('').trim() || 'Player';
+// Names that look the same count as the same: ignores capitals and invisible characters.
+const nameKey = (name) => name.normalize('NFKC').replace(/\p{Cf}/gu, '').trim().toLowerCase();
+const botName = (seat) => `Player ${seat + 1}`;
 
-function cleanOptions(o = {}) {
+function cleanOptions(options) {
+  const o = options || {};
   return {
     mode: o.mode === 'team' ? 'team' : 'solo',
     rounds: [3, 5, 10].includes(o.rounds) ? o.rounds : 5,
@@ -58,6 +64,7 @@ class Room {
     this.seats = [null, null, null, null]; // null is a bot
     this.host = null;
     this.game = null;
+    this.final = null; // who played the finished game, by seat, and their names then
     this.since = Date.now(); // when the current step began
     this.lastActive = Date.now();
   }
@@ -70,13 +77,15 @@ class Room {
     const seat = [0, 2, 1, 3].find((i) => !this.seats[i]);
     if (seat === undefined) throw new RoomError('This room is full.');
     const wanted = cleanName(name);
-    if (this.humans.some((p) => p.name.toLowerCase() === wanted.toLowerCase())) {
+    const names = [0, 1, 2, 3].map(botName).concat(this.humans.map((p) => p.name)); // bot names are taken too
+    if (names.some((n) => nameKey(n) === nameKey(wanted))) {
       throw new RoomError(`Someone in this room is already called ${wanted}. Please edit your name.`);
     }
     const player = {
       name: wanted, token: crypto.randomBytes(16).toString('hex'),
-      send: null, offlineSince: Date.now(), ready: false,
+      send: null, links: new Set(), offlineSince: Date.now(), ready: false,
     };
+    this.lastActive = Date.now();
     this.seats[seat] = player;
     this.host ??= player;
     this.update();
@@ -89,12 +98,16 @@ class Room {
     return player;
   }
 
-  connect(token, send) {
+  // A player can be connected more than once, for example after duplicating the tab.
+  // They are away only when the last connection is gone.
+  connect(token, send, close = () => {}) {
     const player = this.find(token);
-    player.send = send;
+    const link = { send, close };
+    player.links.add(link);
+    player.send = (state) => { for (const l of player.links) l.send(state); };
     this.update();
     return () => {
-      if (player.send !== send) return; // already replaced by a newer connection
+      if (!player.links.delete(link) || player.links.size) return;
       player.send = null;
       player.offlineSince = Date.now();
       this.update();
@@ -103,6 +116,10 @@ class Room {
 
   leave(player) {
     this.seats[this.seats.indexOf(player)] = null;
+    const links = [...player.links];
+    player.links.clear();
+    player.send = null;
+    for (const l of links) l.close();
     if (this.host === player) this.host = this.humans.find((p) => p.send) || this.humans[0] || null;
   }
 
@@ -144,6 +161,11 @@ class Room {
     const chance = this.game.phase === 'trickEnd' && E.sayChance(this.game);
     if (chance && !this.seats[chance.player] && E.botSays(this.game, chance.player)) E.sayPlay(this.game, chance.player);
     for (const p of this.humans) p.ready = false;
+    if (this.game.phase !== 'gameEnd') return;
+    // Seats can change from here on, so keep the result with the people who played.
+    this.final = { players: this.seats.slice(), names: this.seatNames() };
+    this.lastActive = Date.now();
+    for (const p of this.humans) if (!p.send) p.offlineSince = Date.now(); // time to come back and see it
   }
 
   update() {
@@ -176,16 +198,32 @@ class Room {
 
   clearLobby() {
     const gone = this.humans.filter((p) => !p.send).sort((a, b) => a.offlineSince - b.offlineSince)[0];
-    if (!gone) return;
-    const due = gone.offlineSince + this.delays.lobby;
-    this.timer = setTimeout(() => { this.leave(gone); this.update(); }, Math.max(0, due - Date.now()));
+    const idle = this.lastActive + this.delays.idle;
+    const due = gone ? Math.min(idle, gone.offlineSince + this.delays.lobby) : idle;
+    this.timer = setTimeout(() => {
+      for (const p of due === idle ? this.humans : [gone]) this.leave(p);
+      this.update();
+    }, Math.max(0, due - Date.now()));
+  }
+
+  seatNames() { return this.seats.map((p, i) => (p ? p.name : botName(i))); }
+
+  // The game for the player in this seat. A finished game is shown only to those who played it,
+  // from the seat they played in.
+  gameFor(seat) {
+    if (!this.game) return null;
+    const over = !this.playing;
+    const from = over ? this.final.players.indexOf(this.seats[seat]) : seat;
+    if (from < 0) return null;
+    const names = over ? this.final.names : this.seatNames();
+    return { ...viewFor(this.game, from), names: names.map((_, i) => names[(i + from) % 4]) };
   }
 
   stateFor(seat) {
     return {
       code: this.code, you: seat, host: this.seats.indexOf(this.host), options: this.options,
-      seats: this.seats.map((p, i) => ({ name: p ? p.name : `Player ${i + 1}`, bot: !p, away: Boolean(p) && !p.send })),
-      game: this.game && viewFor(this.game, seat),
+      seats: this.seats.map((p, i) => ({ name: p ? p.name : botName(i), bot: !p, away: Boolean(p) && !p.send })),
+      game: this.gameFor(seat),
     };
   }
 
