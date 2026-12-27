@@ -1,6 +1,6 @@
 // Settings for Cloudflare Workers. Works on the free plan.
 {
-  "name": "call-bridge",
+  "name": "cards",
   "main": "worker.mjs",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
