@@ -58,12 +58,8 @@
     <fieldset class="modes" id="where">
       <legend>Play with</legend>
       <label><input type="radio" name="where" value="bots" checked><b>Bots</b><span>Start straight away</span></label>
-      <label><input type="radio" name="where" value="friends"><b>Real players</b><span id="online-hint">Share a room link, bots fill empty seats</span></label>
+      <label><input type="radio" name="where" value="friends"><b>Real players</b><span id="online-hint">Create a room or join one</span></label>
     </fieldset>
-    <div id="join">
-      <input name="code" maxlength="5" autocomplete="off" aria-label="Room code" placeholder="Have a room code?">
-      <button type="button" id="btn-join">Join</button>
-    </div>
     </div>
     <div id="step-2">
     <fieldset class="names">
@@ -90,6 +86,11 @@
     <div class="actions">
       <button type="button" id="btn-cancel">Cancel</button>
       <button class="primary" type="submit" id="btn-deal">Deal the cards</button>
+    </div>
+    <div id="join">
+      <p>Or join a friend's room</p>
+      <input name="code" maxlength="5" autocomplete="off" aria-label="Room code" placeholder="Room code">
+      <button type="button" id="btn-join">Join</button>
     </div>
     <p class="credit">Developed by Tausif</p>
   </form>

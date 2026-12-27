@@ -291,7 +291,7 @@
     $('step-1').hidden = !choosing;
     $('step-2').hidden = choosing;
     $('rounds').hidden = invited;
-    $('join').hidden = !friends;
+    $('join').hidden = !friends || !choosing;
     for (const el of form.querySelectorAll('.bot-name')) el.hidden = friends;
     $('names-title').textContent = friends ? 'Your name' : 'Names';
     $('name-hint').hidden = !friends;
@@ -302,7 +302,7 @@
     $('tag-2').textContent = team ? 'Partner' : 'Across';
     form.querySelector('h2').textContent = invited ? `Join room ${urlCode()}`
       : choosing ? 'New game' : `${team ? 'Team Call Bridge' : 'Call Bridge'} with ${friends ? 'real players' : 'bots'}`;
-    $('btn-deal').textContent = choosing ? 'Next' : invited ? 'Join' : friends ? 'Create a room' : 'Deal the cards';
+    $('btn-deal').textContent = choosing ? (friends ? 'Create a room' : 'Next') : invited ? 'Join' : friends ? 'Create and get link' : 'Deal the cards';
     $('btn-cancel').hidden = choosing && !game;
     $('btn-cancel').textContent = choosing || invited ? 'Cancel' : 'Back';
   }
