@@ -421,9 +421,9 @@
 
   const api = {
     apply, botAction, canSay, sayPlay, saidNow, sayChance, botSays,
-    SUITS, TRUMP, DEFAULT_RULES, makeDeck, beats, winningPlay, legalCards, legalFor, knownOff, scoreRound,
+    SUITS, winningPlay, legalCards, legalFor, knownOff, scoreRound,
     newGame, startRound, placeCall, playCard, finishTrick, botCall, botCard, isWeak,
-    TEAM, sideOf, minBid, canPass, placeBid, chooseTrump, redeal, botBid, botTrump: bestTrump, teamFeatures, teamTricks,
+    minBid, canPass, placeBid, chooseTrump, redeal, botBid, botTrump: bestTrump,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CallBridge = api;

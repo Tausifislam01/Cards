@@ -1,6 +1,6 @@
-// Serves the game and its online rooms. No packages needed.
+// Serves the game and its online rooms on a normal computer. Online, worker.mjs does this. No packages needed.
 //   node serve.js         this PC only
-//   node serve.js --lan   other devices too (same Wi-Fi, or when hosted online)
+//   node serve.js --lan   other devices too on the same Wi-Fi
 'use strict';
 const http = require('node:http');
 const fs = require('node:fs');
@@ -139,9 +139,6 @@ server.on('error', (err) => {
     ? `Port ${PORT} is busy. Try another: $env:PORT=8080; node serve.js` : err.message);
   process.exit(1);
 });
-
-// Hosts send SIGTERM before replacing the server. Without this, a container waits to be killed.
-process.on('SIGTERM', () => process.exit(0));
 
 server.listen(PORT, lan ? '0.0.0.0' : '127.0.0.1', async () => {
   console.log(`Call Bridge: http://localhost:${PORT}`);

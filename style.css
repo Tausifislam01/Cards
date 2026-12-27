@@ -203,7 +203,7 @@ legend { font-weight: 600; margin-bottom: 6px; }
   display: block; width: 100%; margin-top: 3px; padding: 7px 10px; font: inherit; font-size: 1rem;
   border: 1px solid #c9ced2; border-radius: 8px; color: var(--ink);
 }
-#online-only, #join { padding-bottom: 14px; }
+#join { padding-bottom: 14px; }
 #join { display: flex; gap: 8px; }
 #join input {
   flex: 1; min-width: 0; padding: 8px 10px; font: inherit; text-transform: uppercase; letter-spacing: .08em;
